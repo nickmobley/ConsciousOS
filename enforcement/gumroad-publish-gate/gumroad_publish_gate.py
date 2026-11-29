@@ -109,6 +109,8 @@ def evaluate(a):
         'package_sha256': pkg_hash, 'storefront_check': storefront_check,
         'decision': decision, 'reasons': reasons or ['all checks passed (dry-run only)'],
     }
+    if decision == 'ALLOW':
+        event['expires_epoch'] = time.time() + 1800
     saved = AUDIT.append(event)
     if decision == 'ALLOW':
         # Permit is only usable by a dry-run validator; no Gumroad write integration.
@@ -116,7 +118,7 @@ def evaluate(a):
         permit = {
             'item': a.item, 'product': a.name, 'price': requested_price,
             'package_sha256': pkg_hash, 'issued': event['ts'],
-            'expires_epoch': time.time() + 1800, 'audit_hash': saved['hash'],
+            'expires_epoch': saved['expires_epoch'], 'audit_hash': saved['hash'],
         }
         # Atomic replacement of a fully-written permit; still NOT key-isolated.
         tmp = PERMITS / (a.item.replace('/', '_') + '.json.tmp')
