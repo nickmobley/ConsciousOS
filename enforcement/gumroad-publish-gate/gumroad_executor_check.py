@@ -107,7 +107,7 @@ def validate(a):
         if pkg_hash != permit.get('package_sha256'):
             reasons.append('DENY permit: package hash mismatch')
         expiry = permit.get('expires_epoch')
-        if not isinstance(expiry, (int, float)) or isinstance(expiry, bool) or not math.isfinite(expiry) or time.time() > expiry:
+        if not isinstance(expiry, (int, float)) or isinstance(expiry, bool) or not math.isfinite(expiry) or time.time() >= expiry:
             reasons.append('DENY permit: expired or invalid expiry')
         bound = next((e for e in entries if e.get('hash') == permit.get('audit_hash')), None)
         if bound is None:
@@ -115,6 +115,11 @@ def validate(a):
         else:
             if bound.get('decision') != 'ALLOW':
                 reasons.append('DENY permit: bound audit entry is not ALLOW')
+            bound_expiry = bound.get('expires_epoch')
+            if (not isinstance(bound_expiry, (int, float)) or isinstance(bound_expiry, bool)
+                    or not math.isfinite(bound_expiry) or bound_expiry != expiry
+                    or bound.get('ts') != permit.get('issued')):
+                reasons.append('DENY permit: audited expiration or issuance mismatch')
             for field, expected in [('item', a.item), ('product', a.name), ('package_sha256', pkg_hash)]:
                 if bound.get(field) != expected or permit.get(field) != expected:
                     reasons.append('DENY permit: bound audit ' + field + ' mismatch')
